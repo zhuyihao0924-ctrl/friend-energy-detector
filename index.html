@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>🔮 今日朋友能量检测仪</title>
+<meta name="description" content="打开摄像头，检测你的今日朋友能量！一个有趣的社交互动小工具。">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  :root{
+    --bg1:#0f0c29;--bg2:#302b63;--bg3:#24243e;
+    --accent:#7c5cff;--accent2:#ff6bcb;--accent3:#00d4ff;
+    --glass:rgba(255,255,255,0.08);--glass-border:rgba(255,255,255,0.15);
+    --text:#fff;--text-dim:rgba(255,255,255,0.6);
+  }
+  body{
+    font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+    background:linear-gradient(135deg,var(--bg1),var(--bg2),var(--bg3));
+    color:var(--text);min-height:100vh;overflow-x:hidden;
+    display:flex;flex-direction:column;align-items:center;
+  }
+  /* floating particles */
+  .particles{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:0;overflow:hidden}
+  .particle{
+    position:absolute;border-radius:50%;pointer-events:none;
+    animation:floatUp linear infinite;opacity:0;
+  }
+  @keyframes floatUp{
+    0%{transform:translateY(100vh) scale(0);opacity:0}
+    10%{opacity:1}
+    90%{opacity:1}
+    100%{transform:translateY(-10vh) scale(1);opacity:0}
+  }
+
+  /* glass card */
+  .card{
+    background:var(--glass);border:1px solid var(--glass-border);
+    border-radius:24px;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+    padding:32px 28px;max-width:440px;width:90%;
+    box-shadow:0 8px 32px rgba(0,0,0,0.3);
+    position:relative;z-index:1;
+  }
+
+  /* pages */
+  .page{display:none;flex-direction:column;align-items:center;text-align:center;width:100%}
+  .page.active{display:flex}
+
+  /* welcome */
+  .welcome-icon{font-size:72px;margin-bottom:16px;animation:bounce 2s ease-in-out infinite}
+  @keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+  h1{font-size:26px;font-weight:800;margin-bottom:12px;
+    background:linear-gradient(135deg,var(--accent3),var(--accent),var(--accent2));
+    -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+  .subtitle{color:var(--text-dim);font-size:15px;line-height:1.6;margin-bottom:28px}
+
+  /* buttons */
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    padding:14px 32px;border:none;border-radius:50px;font-size:16px;font-weight:700;
+    cursor:pointer;transition:all .3s;position:relative;overflow:hidden;
+    font-family:inherit;
+  }
+  .btn-primary{
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    color:#fff;box-shadow:0 4px 20px rgba(124,92,255,0.4);
+  }
+  .btn-primary:hover{transform:translateY(-2px);box-shadow:0 6px 28px rgba(124,92,255,0.6)}
+  .btn-primary:active{transform:scale(0.97)}
+  .btn-secondary{
+    background:var(--glass);border:1px solid var(--glass-border);color:var(--text);
+    backdrop-filter:blur(10px);
+  }
+  .btn-secondary:hover{background:rgba(255,255,255,0.15)}
+  .btn-small{padding:10px 20px;font-size:14px;border-radius:40px}
+  .btn-icon{font-size:18px}
+
+  /* scanner */
+  .scanner-container{position:relative;width:100%;max-width:360px;margin:0 auto}
+  .scanner-container video{
+    width:100%;border-radius:20px;transform:scaleX(-1);
+    aspect-ratio:3/4;object-fit:cover;background:#111;
+  }
+  .scan-overlay{
+    position:absolute;top:0;left:0;width:100%;height:100%;border-radius:20px;
+    pointer-events:none;overflow:hidden;
+  }
+  .scan-frame{
+    position:absolute;top:8%;left:8%;width:84%;height:84%;
+    border:2px solid var(--accent3);border-radius:16px;
+    box-shadow:0 0 20px rgba(0,212,255,0.2);
+  }
+  .scan-line{
+    position:absolute;left:8%;width:84%;height:3px;
+    background:linear-gradient(90deg,transparent,var(--accent3),transparent);
+    box-shadow:0 0 15px var(--accent3);animation:scanDown 2.5s ease-in-out infinite;
+  }
+  @keyframes scanDown{0%{top:10%}50%{top:88%}100%{top:10%}}
+  .energy-ring{
+    position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+    width:180px;height:180px;border-radius:50%;
+    border:2px solid rgba(124,92,255,0.3);
+    animation:ringPulse 2s ease-in-out infinite;
+  }
+  .energy-ring::after{
+    content:'';position:absolute;top:-4px;left:-4px;right:-4px;bottom:-4px;
+    border-radius:50%;border:1px solid rgba(0,212,255,0.2);
+    animation:ringPulse 2s ease-in-out infinite .5s;
+  }
+  @keyframes ringPulse{0%,100%{transform:translate(-50%,-50%) scale(1);opacity:1}50%{transform:translate(-50%,-50%) scale(1.15);opacity:0.5}}
+
+  .scan-float{
+    position:absolute;font-size:20px;pointer-events:none;
+    animation:floatAround 3s ease-in-out infinite;
+  }
+  @keyframes floatAround{
+    0%,100%{transform:translate(0,0) rotate(0deg)}
+    25%{transform:translate(10px,-15px) rotate(10deg)}
+    50%{transform:translate(-5px,-25px) rotate(-5deg)}
+    75%{transform:translate(-15px,-10px) rotate(5deg)}
+  }
+
+  .scan-status{
+    margin-top:20px;padding:12px 24px;border-radius:40px;
+    background:var(--glass);border:1px solid var(--glass-border);
+    font-size:15px;color:var(--accent3);
+    backdrop-filter:blur(10px);
+  }
+  .scan-status .dots::after{content:'';animation:dots 1.5s steps(4) infinite}
+  @keyframes dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
+
+  /* energy bar */
+  .energy-bar-container{
+    width:80%;height:8px;background:rgba(255,255,255,0.1);border-radius:4px;
+    margin:16px auto 0;overflow:hidden;
+  }
+  .energy-bar-fill{
+    height:100%;width:0%;border-radius:4px;
+    background:linear-gradient(90deg,var(--accent3),var(--accent),var(--accent2));
+    transition:width 4s cubic-bezier(.4,0,.2,1);
+  }
+
+  /* result */
+  .result-card{padding:8px}
+  .result-avatar{
+    width:120px;height:120px;border-radius:50%;margin:0 auto 20px;
+    border:3px solid var(--accent);overflow:hidden;
+    box-shadow:0 0 30px rgba(124,92,255,0.3);
+  }
+  .result-avatar img{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+  .result-avatar-placeholder{
+    width:100%;height:100%;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    display:flex;align-items:center;justify-content:center;font-size:48px;
+  }
+  .energy-value{
+    font-size:56px;font-weight:900;
+    background:linear-gradient(135deg,var(--accent3),var(--accent),var(--accent2));
+    -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+    line-height:1.1;
+  }
+  .energy-label{font-size:13px;color:var(--text-dim);margin-bottom:20px}
+  .title-badge{
+    display:inline-block;padding:8px 20px;border-radius:40px;
+    background:linear-gradient(135deg,rgba(124,92,255,0.25),rgba(255,107,203,0.25));
+    border:1px solid rgba(124,92,255,0.3);font-size:18px;font-weight:700;
+    margin-bottom:16px;
+  }
+  .attribute{
+    display:inline-flex;align-items:center;gap:6px;
+    padding:6px 16px;border-radius:20px;font-size:14px;font-weight:600;
+    background:rgba(0,212,255,0.15);border:1px solid rgba(0,212,255,0.25);
+    color:var(--accent3);margin-bottom:20px;
+  }
+  .quote{
+    font-size:14px;line-height:1.7;color:var(--text-dim);
+    padding:16px;border-radius:16px;
+    background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.08);
+    margin-bottom:24px;font-style:italic;
+  }
+  .quote::before{content:'"';font-size:24px;color:var(--accent);margin-right:4px}
+  .quote::after{content:'"';font-size:24px;color:var(--accent);margin-left:4px}
+
+  .result-actions{display:flex;flex-direction:column;gap:10px}
+  .result-actions .btn{width:100%}
+
+  /* privacy */
+  .privacy{
+    margin-top:24px;padding:12px 16px;border-radius:12px;
+    background:rgba(0,212,255,0.05);border:1px solid rgba(0,212,255,0.1);
+    font-size:12px;color:var(--text-dim);line-height:1.5;
+  }
+  .privacy strong{color:var(--accent3)}
+
+  /* toast */
+  .toast{
+    position:fixed;bottom:30px;left:50%;transform:translateX(-50%) translateY(100px);
+    padding:12px 24px;border-radius:40px;background:var(--accent);color:#fff;
+    font-size:14px;font-weight:600;z-index:999;transition:transform .4s;
+    box-shadow:0 4px 20px rgba(124,92,255,0.5);
+  }
+  .toast.show{transform:translateX(-50%) translateY(0)}
+
+  /* no-camera fallback */
+  .no-cam-msg{margin:20px 0;font-size:15px;color:var(--text-dim);line-height:1.6}
+
+  /* result canvas (hidden) */
+  #resultCanvas{display:none}
+
+  /* responsive */
+  @media(max-width:400px){
+    .card{padding:24px 18px}
+    h1{font-size:22px}
+    .energy-value{font-size:46px}
+    .result-avatar{width:100px;height:100px}
+  }
+</style>
+</head>
+<body>
+
+<div class="particles" id="particles"></div>
+
+<!-- Welcome Page -->
+<div class="page active" id="pageWelcome">
+  <div class="card">
+    <div class="welcome-icon">🔮</div>
+    <h1>今日朋友能量检测仪</h1>
+    <p class="subtitle">
+      打开摄像头，检测你的今日朋友能量！<br>
+      看看你今天是哪种朋友类型 ✨
+    </p>
+    <button class="btn btn-primary" id="btnStart" onclick="startScan()">
+      <span class="btn-icon">📷</span> 开始检测
+    </button>
+    <div style="margin-top:16px">
+      <button class="btn btn-secondary btn-small" onclick="startScanNoCam()">
+        不用摄像头也检测
+      </button>
+    </div>
+    <div class="privacy">
+      🔒 <strong>隐私保护</strong>：摄像头画面仅在本地浏览器中使用，不会上传或保存到服务器。
+    </div>
+  </div>
+</div>
+
+<!-- Scanner Page -->
+<div class="page" id="pageScanner">
+  <div class="card">
+    <div class="scanner-container" id="scannerContainer">
+      <video id="video" autoplay playsinline muted></video>
+      <div class="scan-overlay" id="scanOverlay">
+        <div class="scan-frame"></div>
+        <div class="scan-line"></div>
+        <div class="energy-ring"></div>
+      </div>
+    </div>
+    <div class="scan-status">
+      正在分析你的朋友气场<span class="dots"></span>
+    </div>
+    <div class="energy-bar-container">
+      <div class="energy-bar-fill" id="energyBar"></div>
+    </div>
+  </div>
+</div>
+
+<!-- No-Camera Scanner -->
+<div class="page" id="pageScannerNoCam">
+  <div class="card">
+    <div style="font-size:80px;margin-bottom:16px;animation:bounce 2s ease-in-out infinite">🌟</div>
+    <div class="scan-status">
+      正在用宇宙能量分析你的朋友气场<span class="dots"></span>
+    </div>
+    <div class="energy-bar-container">
+      <div class="energy-bar-fill" id="energyBarNoCam"></div>
+    </div>
+    <p class="no-cam-msg">没有摄像头权限也没关系，<br>你依然是朋友宇宙里的重要角色 💫</p>
+  </div>
+</div>
+
+<!-- Result Page -->
+<div class="page" id="pageResult">
+  <div class="card result-card" id="resultCard">
+    <div class="result-avatar" id="resultAvatar">
+      <div class="result-avatar-placeholder">🌟</div>
+    </div>
+    <div class="energy-value" id="energyValue">--%</div>
+    <div class="energy-label">今日朋友能量值</div>
+    <div class="title-badge" id="titleBadge">--</div>
+    <div class="attribute" id="attribute">
+      <span>✨</span> <span id="attrText">--</span>
+    </div>
+    <div class="quote" id="quoteText">--</div>
+    <div class="result-actions">
+      <button class="btn btn-primary" onclick="restart()">
+        <span class="btn-icon">🔄</span> 重新检测
+      </button>
+      <button class="btn btn-secondary btn-small" onclick="copyShare()">
+        <span class="btn-icon">📋</span> 复制分享文案
+      </button>
+      <button class="btn btn-secondary btn-small" onclick="saveImage()">
+        <span class="btn-icon">💾</span> 保存结果图片
+      </button>
+      <button class="btn btn-secondary btn-small" onclick="shareResult()">
+        <span class="btn-icon">📤</span> 分享给朋友
+      </button>
+    </div>
+    <div class="privacy">
+      🔒 <strong>隐私保护</strong>：摄像头画面仅在本地浏览器中使用，不会上传或保存到服务器。
+    </div>
+  </div>
+</div>
+
+<canvas id="resultCanvas"></canvas>
+<div class="toast" id="toast"></div>
+
+<script>
+// ===== Data =====
+const titles = [
+  '快乐废话制造机','饭搭子核心成员','深夜聊天主理人',
+  '情绪价值供应商','摸鱼搭档认证会员','朋友圈气氛组组长',
+  '奶茶拼单发起人','表情包收藏大师','已读不回终结者',
+  '群聊灵魂人物','社交牛逼症晚期','友谊保鲜专家',
+  '社恐突破先锋','人间清醒代言人','快乐小狗本狗'
+];
+
+const attributes = [
+  {type:'搞笑型',emoji:'😂'},
+  {type:'治愈型',emoji:'🧸'},
+  {type:'靠谱型',emoji:'💪'},
+  {type:'抽象型',emoji:'🌀'},
+  {type:'神秘型',emoji:'🌙'},
+  {type:'社交电量不稳定型',emoji:'🔋'},
+  {type:'元气满满型',emoji:'☀️'},
+  {type:'温柔暴击型',emoji:'🌸'},
+  {type:'脑洞大开型',emoji:'🕳️'},
+  {type:'超强辅助型',emoji:'🎮'},
+  {type:'灵感缪斯型',emoji:'🎨'},
+  {type:'行走的树洞型',emoji:'🌳'}
+];
+
+const quotes = [
+  '你今天的朋友能量过高，建议立刻找朋友胡说八道十分钟。',
+  '检测到你的友谊磁场正在扩散，周围3米内的人都想跟你聊天。',
+  '你今天特别适合当树洞，但记得自己也要倒倒垃圾哦。',
+  '今日社交运势爆棚，建议主动出击约饭。',
+  '你的朋友能量正在满溢，建议分流给三个以上好友。',
+  '宇宙检测到你是一个值得深夜打电话的人。',
+  '你今天的治愈力MAX，适合去安慰一个emo的朋友。',
+  '你散发着「靠谱」的气场，今天会有人来找你帮忙。',
+  '检测到你有超强的接梗能力，今日适合群聊整活。',
+  '你的友谊指数已经爆表，建议立刻发一条朋友圈炫耀。',
+  '你今天的朋友能量稳定输出，是朋友圈里的定海神针。',
+  '宇宙认证你是「快乐源泉」，请继续保持。',
+  '你今天适合做一个安静的陪伴者，沉默也是一种力量。',
+  '检测到你身上有「被信任」的光环，今天会收到秘密分享。',
+  '你今日社交电池满格，可以放心大胆去social！'
+];
+
+const shareTexts = [
+  '我刚测了今日朋友能量，你猜我是什么类型？🔮 快来测测你的！',
+  '朋友能量检测仪说我今日能量爆棚！✨ 你也来试试？',
+  '测出来我是「快乐废话制造机」😂 你的结果是什么？',
+  '今日友情测试结果出炉🌟 一起来看看你的朋友属性！'
+];
+
+// ===== Particles =====
+function createParticles(){
+  const c=document.getElementById('particles');
+  const emojis=['✨','💫','⭐','🌟','💖','💜','🔮','🦋'];
+  for(let i=0;i<20;i++){
+    const p=document.createElement('div');
+    p.className='particle';
+    p.textContent=emojis[Math.floor(Math.random()*emojis.length)];
+    p.style.left=Math.random()*100+'%';
+    p.style.fontSize=(12+Math.random()*16)+'px';
+    p.style.animationDuration=(6+Math.random()*8)+'s';
+    p.style.animationDelay=(Math.random()*10)+'s';
+    c.appendChild(p);
+  }
+}
+createParticles();
+
+// ===== Float decorations on scanner =====
+function addScanFloats(){
+  const overlay=document.getElementById('scanOverlay');
+  const emojis=['✨','💫','⭐','💖','🔮','🌟'];
+  for(let i=0;i<6;i++){
+    const s=document.createElement('div');
+    s.className='scan-float';
+    s.textContent=emojis[i];
+    s.style.top=(10+Math.random()*70)+'%';
+    s.style.left=(10+Math.random()*70)+'%';
+    s.style.animationDelay=(Math.random()*2)+'s';
+    s.style.animationDuration=(2+Math.random()*2)+'s';
+    overlay.appendChild(s);
+  }
+}
+
+// ===== Page switching =====
+function showPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+// ===== Camera =====
+let stream=null;
+let lastFrameDataURL=null;
+
+async function startScan(){
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:800}},audio:false});
+    const video=document.getElementById('video');
+    video.srcObject=stream;
+    showPage('pageScanner');
+    addScanFloats();
+    startEnergyBar('energyBar');
+    setTimeout(finishScan,4500);
+  }catch(e){
+    // permission denied
+    showNoCamMessage();
+  }
+}
+
+function startScanNoCam(){
+  showPage('pageScannerNoCam');
+  startEnergyBar('energyBarNoCam');
+  setTimeout(()=>finishScan(true),4500);
+}
+
+function showNoCamMessage(){
+  const welcomeCard=document.querySelector('#pageWelcome .card');
+  const msg=document.createElement('div');
+  msg.className='no-cam-msg';
+  msg.innerHTML='没有摄像头权限也没关系，<br>你依然是朋友宇宙里的重要角色 💫';
+  welcomeCard.insertBefore(msg,document.getElementById('btnStart').parentElement);
+  // auto switch to no-cam scan
+  startScanNoCam();
+}
+
+function startEnergyBar(barId){
+  setTimeout(()=>{
+    document.getElementById(barId).style.width='100%';
+  },100);
+}
+
+// ===== Capture & Result =====
+function finishScan(noCam=false){
+  // stop camera
+  if(stream){
+    stream.getTracks().forEach(t=>t.stop());
+    stream=null;
+  }
+
+  // capture last frame
+  if(!noCam){
+    try{
+      const video=document.getElementById('video');
+      const canvas=document.getElementById('resultCanvas');
+      canvas.width=video.videoWidth||640;
+      canvas.height=video.videoHeight||800;
+      const ctx=canvas.getContext('2d');
+      ctx.translate(canvas.width,0);
+      ctx.scale(-1,1);
+      ctx.drawImage(video,0,0,canvas.width,canvas.height);
+      lastFrameDataURL=canvas.toDataURL('image/jpeg',0.8);
+    }catch(e){
+      lastFrameDataURL=null;
+    }
+  }
+
+  generateResult();
+}
+
+function generateResult(){
+  const energy=Math.floor(Math.random()*30)+70; // 70-99
+  const title=titles[Math.floor(Math.random()*titles.length)];
+  const attr=attributes[Math.floor(Math.random()*attributes.length)];
+  const quote=quotes[Math.floor(Math.random()*quotes.length)];
+
+  // set result
+  document.getElementById('energyValue').textContent=energy+'%';
+  document.getElementById('titleBadge').textContent=title;
+  document.getElementById('attrText').textContent=attr.type+' '+attr.emoji;
+  document.getElementById('quoteText').textContent=quote;
+
+  // avatar
+  const avatarContainer=document.getElementById('resultAvatar');
+  if(lastFrameDataURL){
+    avatarContainer.innerHTML='<img src="'+lastFrameDataURL+'" alt="avatar">';
+  }else{
+    avatarContainer.innerHTML='<div class="result-avatar-placeholder">🌟</div>';
+  }
+
+  // store for sharing
+  window.__result={energy,title,type:attr.type,quote};
+
+  showPage('pageResult');
+
+  // confetti effect
+  spawnConfetti();
+}
+
+function spawnConfetti(){
+  const emojis=['🎉','✨','💫','⭐','🌟','💖','💜','🎊','🦋'];
+  for(let i=0;i<15;i++){
+    const el=document.createElement('div');
+    el.textContent=emojis[Math.floor(Math.random()*emojis.length)];
+    el.style.cssText=`
+      position:fixed;top:-20px;left:${Math.random()*100}vw;
+      font-size:${18+Math.random()*20}px;z-index:100;pointer-events:none;
+      animation:confettiFall ${2+Math.random()*2}s ease-in forwards;
+      animation-delay:${Math.random()*0.5}s;
+    `;
+    document.body.appendChild(el);
+    setTimeout(()=>el.remove(),5000);
+  }
+}
+
+// confetti keyframes
+const style=document.createElement('style');
+style.textContent=`
+  @keyframes confettiFall{
+    0%{transform:translateY(0) rotate(0deg);opacity:1}
+    100%{transform:translateY(100vh) rotate(720deg);opacity:0}
+  }
+`;
+document.head.appendChild(style);
+
+// ===== Actions =====
+function restart(){
+  lastFrameDataURL=null;
+  showPage('pageWelcome');
+  // reset energy bars
+  document.getElementById('energyBar').style.width='0%';
+  document.getElementById('energyBarNoCam').style.width='0%';
+  // remove floats
+  document.querySelectorAll('.scan-float').forEach(e=>e.remove());
+}
+
+function getShareText(){
+  const r=window.__result;
+  if(!r) return '快来测测你的今日朋友能量！🔮';
+  return `🔮 我的今日朋友能量检测结果：\n\n💪 能量值：${r.energy}%\n🏆 称号：${r.title}\n✨ 属性：${r.type}\n\n"${r.quote}"\n\n快来测测你的朋友能量吧！`;
+}
+
+function getShareURL(){
+  return window.location.href;
+}
+
+async function copyShare(){
+  const text=getShareText()+'\n\n'+getShareURL();
+  try{
+    await navigator.clipboard.writeText(text);
+    showToast('✅ 分享文案已复制到剪贴板！');
+  }catch(e){
+    // fallback
+    const ta=document.createElement('textarea');
+    ta.value=text;document.body.appendChild(ta);
+    ta.select();document.execCommand('copy');
+    document.body.removeChild(ta);
+    showToast('✅ 分享文案已复制到剪贴板！');
+  }
+}
+
+function saveImage(){
+  const r=window.__result;
+  if(!r) return;
+
+  const canvas=document.createElement('canvas');
+  canvas.width=750;canvas.height=1200;
+  const ctx=canvas.getContext('2d');
+
+  // background gradient
+  const grad=ctx.createLinearGradient(0,0,750,1200);
+  grad.addColorStop(0,'#0f0c29');grad.addColorStop(0.5,'#302b63');grad.addColorStop(1,'#24243e');
+  ctx.fillStyle=grad;ctx.fillRect(0,0,750,1200);
+
+  // decorative circles
+  ctx.beginPath();ctx.arc(600,150,120,0,Math.PI*2);
+  ctx.fillStyle='rgba(124,92,255,0.1)';ctx.fill();
+  ctx.beginPath();ctx.arc(150,900,80,0,Math.PI*2);
+  ctx.fillStyle='rgba(255,107,203,0.08)';ctx.fill();
+
+  let y=80;
+
+  // title
+  ctx.fillStyle='rgba(255,255,255,0.5)';ctx.font='20px sans-serif';ctx.textAlign='center';
+  ctx.fillText('🔮 今日朋友能量检测仪',375,y+=40);
+
+  y+=30;
+
+  // avatar circle
+  ctx.save();ctx.beginPath();ctx.arc(375,y+80,80,0,Math.PI*2);ctx.clip();
+  if(lastFrameDataURL){
+    const img=new Image();img.src=lastFrameDataURL;
+    // draw sync via onload — but we need async. Use a simple approach:
+    // We'll draw after image loads
+    img.onload=()=>{drawRest(canvas,ctx,img,y,r)};
+    return; // exit, drawing continues in onload
+  }else{
+    // placeholder
+    const cg=ctx.createLinearGradient(295,y,455,y+160);
+    cg.addColorStop(0,'#7c5cff');cg.addColorStop(1,'#ff6bcb');
+    ctx.fillStyle=cg;ctx.fillRect(295,y,160,160);
+    ctx.restore();
+    ctx.font='60px sans-serif';ctx.fillText('🌟',375,y+95);
+  }
+
+  drawRest(canvas,ctx,null,y,r);
+}
+
+function drawRest(canvas,ctx,img,y,r){
+  if(img){
+    ctx.drawImage(img,295,y,160,160);
+    ctx.restore();
+  }
+
+  y+=190;
+
+  // energy
+  ctx.font='bold 64px sans-serif';
+  const eg=ctx.createLinearGradient(200,y-50,550,y);
+  eg.addColorStop(0,'#00d4ff');eg.addColorStop(0.5,'#7c5cff');eg.addColorStop(1,'#ff6bcb');
+  ctx.fillStyle=eg;ctx.textAlign='center';
+  ctx.fillText(r.energy+'%',375,y);
+
+  ctx.font='16px sans-serif';ctx.fillStyle='rgba(255,255,255,0.5)';
+  ctx.fillText('今日朋友能量值',375,y+=30);
+
+  y+=30;
+
+  // badge
+  ctx.font='bold 24px sans-serif';ctx.fillStyle='#fff';
+  const tw=ctx.measureText(r.title).width+40;
+  ctx.beginPath();
+  roundRect(ctx,375-tw/2,y,tw,44,22);
+  ctx.fillStyle='rgba(124,92,255,0.25)';ctx.fill();
+  ctx.strokeStyle='rgba(124,92,255,0.3)';ctx.lineWidth=1;ctx.stroke();
+  ctx.fillStyle='#fff';ctx.fillText(r.title,375,y+30);
+
+  y+=70;
+
+  // attribute
+  ctx.font='bold 18px sans-serif';
+  const atw=ctx.measureText('✨ '+r.type).width+30;
+  ctx.beginPath();
+  roundRect(ctx,375-atw/2,y,atw,36,18);
+  ctx.fillStyle='rgba(0,212,255,0.15)';ctx.fill();
+  ctx.strokeStyle='rgba(0,212,255,0.25)';ctx.lineWidth=1;ctx.stroke();
+  ctx.fillStyle='#00d4ff';ctx.fillText('✨ '+r.type,375,y+25);
+
+  y+=60;
+
+  // quote
+  ctx.font='italic 16px sans-serif';ctx.fillStyle='rgba(255,255,255,0.7)';
+  wrapText(ctx,'"'+r.quote+'"',375,y,600,26);
+
+  // footer
+  ctx.font='13px sans-serif';ctx.fillStyle='rgba(255,255,255,0.3)';
+  ctx.fillText('🔒 摄像头画面仅在本地使用，不会上传',375,1160);
+
+  // download
+  canvas.toBlob(blob=>{
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url;a.download='friend-energy-result.png';
+    a.click();URL.revokeObjectURL(url);
+    showToast('✅ 结果图片已保存！');
+  });
+}
+
+function roundRect(ctx,x,y,w,h,r){
+  ctx.beginPath();ctx.moveTo(x+r,y);
+  ctx.lineTo(x+w-r,y);ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+  ctx.lineTo(x+w,y+h-r);ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+  ctx.lineTo(x+r,y+h);ctx.quadraticCurveTo(x,y+h,x,y+h-r);
+  ctx.lineTo(x,y+r);ctx.quadraticCurveTo(x,y,x+r,y);ctx.closePath();
+}
+
+function wrapText(ctx,text,x,y,maxWidth,lineHeight){
+  let line='';
+  const chars=text.split('');
+  let cy=y;
+  for(let i=0;i<chars.length;i++){
+    const test=line+chars[i];
+    if(ctx.measureText(test).width>maxWidth&&line){
+      ctx.fillText(line,x,cy);cy+=lineHeight;line=chars[i];
+    }else{
+      line=test;
+    }
+  }
+  ctx.fillText(line,x,cy);
+}
+
+async function shareResult(){
+  const r=window.__result;
+  if(!r) return;
+
+  const shareData={
+    title:'🔮 今日朋友能量检测仪',
+    text:getShareText(),
+    url:getShareURL()
+  };
+
+  if(navigator.share){
+    try{
+      await navigator.share(shareData);
+    }catch(e){
+      if(e.name!=='AbortError') copyShare();
+    }
+  }else{
+    copyShare();
+  }
+}
+
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2500);
+}
+</script>
+</body>
+</html>
